@@ -688,6 +688,9 @@ export function FileTree({
                 >
                   <span className="tree-icon">{kindIcon(n.entry.kind)}</span>
                   <span className="tree-name">{n.entry.name}</span>
+                  <span className="tree-path" title={n.entry.path}>
+                    <span className="tree-path-text">{n.entry.path}</span>
+                  </span>
                 </div>
               </div>
               {g.error ? (
@@ -713,6 +716,9 @@ export function FileTree({
               >
                 <span className="tree-icon">{g.expanded ? '▼' : '▶'}</span>
                 <span className="tree-group-name">{g.name}</span>
+                <span className="tree-path" title={g.root}>
+                  <span className="tree-path-text">{g.root}</span>
+                </span>
               </div>
             </div>
             {g.expanded ? (
@@ -980,6 +986,9 @@ function TreeList({
                   {n.entry.isDir ? (n.expanded ? '▼' : '▶') : kindIcon(n.entry.kind)}
                 </span>
                 <span className="tree-name">{n.entry.name}</span>
+                <span className="tree-path" title={n.entry.path}>
+                  <span className="tree-path-text">{n.entry.path}</span>
+                </span>
               </div>
             </div>
             {n.expanded && n.children ? (

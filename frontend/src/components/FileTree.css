@@ -83,9 +83,32 @@
 
 .tree-group-name,
 .tree-name {
+  flex: 0 0 auto;
+  /* Leave room for a readable slice of the path even when the name is very long. */
+  max-width: calc(100% - 96px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Absolute path behind the name — dimmer than the name, one line, keeps the tail. */
+.tree-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* RTL base direction clips the logical start, so the end of the path survives. */
+  direction: rtl;
+  color: var(--ph-fg-4);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* Keep the path itself in LTR order so a leading "\\" or a trailing "D:\" never jumps. */
+.tree-path-text {
+  unicode-bidi: isolate;
+  direction: ltr;
 }
 
 .tree-icon {
