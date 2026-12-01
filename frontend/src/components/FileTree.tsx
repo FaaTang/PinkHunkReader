@@ -178,6 +178,9 @@ export function FileTree({
 }: Props) {
   const t = useT()
   const [groups, setGroups] = useState<RootGroup[]>(() => emptyGroups(roots))
+  /** Latest tree, so reloads keep open/closed folders without a stale closure. */
+  const groupsRef = useRef(groups)
+  groupsRef.current = groups
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const [flashPath, setFlashPath] = useState<string | null>(null)
   const [selectedPaths, setSelectedPaths] = useState<string[]>([])
@@ -232,6 +235,9 @@ export function FileTree({
   }, [activePath])
 
   const loadGroups = useCallback(async (keep: RootGroup[] | null) => {
+    // Only folder open/closed state is carried over; every row is re-listed from disk
+    // so removed / renamed entries never linger behind a cached child list.
+    const expanded = keep ? collectExpandedPaths(keep) : null
     const next: RootGroup[] = []
     for (const root of roots) {
       const prev = keep?.find((g) => pathsEqual(g.root, root))
@@ -259,8 +265,8 @@ export function FileTree({
           continue
         }
         const entries = await ListDir(root)
-        const nodes = prev?.nodes?.length
-          ? await mergeExpanded(entries, prev.nodes)
+        const nodes = expanded
+          ? await buildExpandedNodes(entries, expanded)
           : entries.map((e) => ({ entry: e }))
         next.push({
           root,
@@ -301,13 +307,14 @@ export function FileTree({
   }, [roots])
 
   useEffect(() => {
-    void loadGroups(null)
+    // Roots changed (added / removed): keep the open folders of surviving roots as-is.
+    void loadGroups(groupsRef.current)
   }, [loadGroups])
 
   useEffect(() => {
-    // Always full reload from disk — never merge stale children after remove/refresh.
+    // Re-list everything from disk, but never re-open folders the user closed.
     if (refreshToken === 0) return
-    void loadGroups(null)
+    void loadGroups(groupsRef.current)
     // intentionally only when refreshToken changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshToken])
@@ -837,19 +844,48 @@ async function ensureDirExpanded(list: TreeNode[], dirPath: string): Promise<Tre
   return out
 }
 
-async function mergeExpanded(entries: DirEntry[], prev: TreeNode[]): Promise<TreeNode[]> {
+/** Open folder state of the current tree (root heads included), keyed for lookup. */
+function collectExpandedPaths(groups: RootGroup[]): Set<string> {
+  const out = new Set<string>()
+  const walk = (nodes: TreeNode[]) => {
+    for (const n of nodes) {
+      if (!n.expanded) continue
+      out.add(selectionKey(n.entry.path))
+      if (n.children) walk(n.children)
+    }
+  }
+  for (const g of groups) {
+    if (!g.expanded || isFileOnlyGroup(g)) continue
+    out.add(selectionKey(g.root))
+    walk(g.nodes)
+  }
+  return out
+}
+
+/**
+ * Rebuild a root's rows from a fresh listing while keeping the folders the user had open.
+ * Children of open folders are always re-read from disk — never reused.
+ */
+async function buildExpandedNodes(
+  entries: DirEntry[],
+  expanded: Set<string>,
+): Promise<TreeNode[]> {
   const out: TreeNode[] = []
   for (const e of entries) {
-    const old = prev.find((n) => pathsEqual(n.entry.path, e.path))
-    if (e.isDir && old?.expanded) {
+    if (!e.isDir || !expanded.has(selectionKey(e.path))) {
+      out.push({ entry: e })
+      continue
+    }
+    try {
       const children = await ListDir(e.path)
       out.push({
         entry: e,
         expanded: true,
-        children: await mergeExpanded(children, old.children ?? []),
+        children: await buildExpandedNodes(children, expanded),
       })
-    } else {
-      out.push({ entry: e, expanded: old?.expanded })
+    } catch {
+      // Folder vanished or became unreadable — render it closed instead of dropping the root.
+      out.push({ entry: e })
     }
   }
   return out
