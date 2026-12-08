@@ -88,6 +88,10 @@ export function MonacoEditor(props: EditorProps) {
       {...props}
       onMount={handleMount}
       theme={darkMode ? 'vs-dark' : 'vs'}
+      // Monaco flags full-width CJK punctuation as "ambiguous" and draws a box
+      // around every one of them, which is pure noise in a document reader.
+      // Callers can still opt back in through their own `options`.
+      options={{ unicodeHighlight: { ambiguousCharacters: false }, ...props.options }}
     />
   )
 }
