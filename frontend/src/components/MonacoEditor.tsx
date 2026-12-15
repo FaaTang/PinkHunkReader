@@ -13,11 +13,17 @@ export function MonacoEditor(props: EditorProps) {
   const editorRef = useRef<any>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
 
+  const scrollBeyondRef = useRef<boolean | null>(null)
+  const syncRafRef = useRef(0)
+
   /**
    * `scrollBeyondLastLine` always leaves one viewport of scroll space, so
    * Monaco shows a vertical scrollbar even for a three-line file. Enable it
    * only when the content actually overflows the viewport; a file that fits
    * stays scrollbar-free, while long files keep scrolling past the last line.
+   *
+   * Skip updateOptions when the boolean is unchanged — ResizeObserver + large
+   * documents otherwise re-layout on tiny chrome-driven size noise (e.g. tab hover).
    */
   const syncScrollBeyond = useCallback(async () => {
     const ed = editorRef.current
@@ -29,35 +35,52 @@ export function MonacoEditor(props: EditorProps) {
       if (!model || !layout?.height) return
       const lineHeight = ed.getOption?.(monaco.editor.EditorOption.lineHeight) ?? 19
       const fits = model.getLineCount() * lineHeight <= layout.height
-      ed.updateOptions({ scrollBeyondLastLine: !fits })
+      const beyond = !fits
+      if (scrollBeyondRef.current === beyond) return
+      scrollBeyondRef.current = beyond
+      ed.updateOptions({ scrollBeyondLastLine: beyond })
     } catch {
       /* editor disposed or monaco not ready */
     }
   }, [])
 
+  const scheduleSyncScrollBeyond = useCallback(() => {
+    if (syncRafRef.current) return
+    syncRafRef.current = window.requestAnimationFrame(() => {
+      syncRafRef.current = 0
+      void syncScrollBeyond()
+    })
+  }, [syncScrollBeyond])
+
   useEffect(() => {
+    scrollBeyondRef.current = null
     void syncScrollBeyond()
   }, [props.value, syncScrollBeyond])
 
   useEffect(() => () => {
     resizeObserverRef.current?.disconnect()
     resizeObserverRef.current = null
+    if (syncRafRef.current) {
+      window.cancelAnimationFrame(syncRafRef.current)
+      syncRafRef.current = 0
+    }
   }, [])
 
   const handleMount = useCallback<OnMount>((ed, monaco) => {
     editorRef.current = ed
+    scrollBeyondRef.current = null
     void syncScrollBeyond()
     resizeObserverRef.current?.disconnect()
     const dom = ed.getDomNode?.()
     if (dom && typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => {
-        void syncScrollBeyond()
+        scheduleSyncScrollBeyond()
       })
       observer.observe(dom)
       resizeObserverRef.current = observer
     }
     props.onMount?.(ed, monaco)
-  }, [props.onMount, syncScrollBeyond])
+  }, [props.onMount, scheduleSyncScrollBeyond, syncScrollBeyond])
 
   useEffect(() => {
     void ensureMonaco().catch((err) => {

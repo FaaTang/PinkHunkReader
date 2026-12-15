@@ -127,7 +127,5 @@ export function findPreviewHeading(root: ParentNode, hash: string): HTMLElement 
 }
 
 export function scrollPreviewToHeading(el: HTMLElement): void {
-  // content-visibility:auto on preview children can leave far nodes unsized.
-  el.style.contentVisibility = 'visible'
   el.scrollIntoView({ block: 'start' })
 }

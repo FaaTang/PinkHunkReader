@@ -237,6 +237,9 @@ body.is-resizing-explorer * {
   display: flex;
   flex-direction: column;
   position: relative;
+  /* Own compositor layer: tab-strip hover must not force a full repaint of large viewers. */
+  isolation: isolate;
+  transform: translateZ(0);
 }
 
 .viewer-stack-item {

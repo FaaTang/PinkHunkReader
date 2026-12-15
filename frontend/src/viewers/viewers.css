@@ -67,11 +67,12 @@
   font-size: 14px;
 }
 
-/* Skip layout/paint for off-screen preview blocks while scrolling. */
-.preview-wrap > * {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 80px;
-}
+/*
+ * Do not put content-visibility on .preview-wrap > * (the whole md-preview-root).
+ * With contain-intrinsic-size ~80px, relevance flicker on large docs collapses the
+ * preview to a stub height for a frame — looks like a full-tab flash, especially
+ * when nearby chrome (tab hover) triggers a layout/paint pass.
+ */
 
 .preview-wrap h1,
 .preview-wrap h2,
