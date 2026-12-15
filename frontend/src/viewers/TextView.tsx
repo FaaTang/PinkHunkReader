@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MonacoEditor } from '../components/MonacoEditor'
 import { GoToButton } from '../components/GoToButton'
+import { useLogHighlightDecorations } from '../hooks/useLogHighlightDecorations'
 import { ensureMonaco, isMonacoReady, whenMonacoReady } from '../monaco'
 import { useRegisterGoTo } from '../settings/AppSettingsContext'
 import { getActiveTextEditor, setActiveTextEditor } from '../utils/activeTextEditor'
@@ -39,6 +40,7 @@ export function TextView({
   onChange,
 }: Props) {
   const editorRef = useRef<any>(null)
+  const [mountedEditor, setMountedEditor] = useState<any>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const contentRef = useRef(content)
   const onChangeRef = useRef(onChange)
@@ -48,6 +50,8 @@ export function TextView({
   const useFastEditor = autoFocus && editable && !monacoReady
   contentRef.current = content
   onChangeRef.current = onChange
+
+  useLogHighlightDecorations(mountedEditor, active && !useFastEditor)
 
   useEffect(() => {
     void ensureMonaco().catch(() => {})
@@ -200,6 +204,7 @@ export function TextView({
             value={content}
             onMount={(ed) => {
               editorRef.current = ed
+              setMountedEditor(ed)
               if (autoFocus && editable) {
                 focusEditor(ed)
                 window.setTimeout(() => focusEditor(ed), 0)

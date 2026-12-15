@@ -27,6 +27,11 @@ import {
   saveViewerPreferences,
 } from './viewerPreferences'
 import {
+  type LogHighlightPreferences,
+  loadLogHighlightPreferences,
+  saveLogHighlightPreferences,
+} from './logHighlightPreferences'
+import {
   applyThemeToDocument,
   DEFAULT_ACCENT_HEX,
   loadThemePreferences,
@@ -48,7 +53,7 @@ export interface GoToTarget {
   go: (n: number) => void | Promise<void>
 }
 
-export type SettingsSection = 'shortcuts' | 'general' | 'appearance' | 'proxy' | 'about'
+export type SettingsSection = 'shortcuts' | 'general' | 'appearance' | 'highlight' | 'proxy' | 'about'
 
 interface AppSettingsValue {
   shortcuts: ShortcutMap
@@ -64,6 +69,8 @@ interface AppSettingsValue {
   setAutoSaveIntervalSeconds: (seconds: number) => void
   viewers: ViewerPreferences
   setPdfDarkInvert: (enabled: boolean) => void
+  logHighlight: LogHighlightPreferences
+  setLogHighlight: (prefs: LogHighlightPreferences) => void
   theme: ThemePreferences
   darkMode: boolean
   setThemeMode: (mode: ThemeMode) => void
@@ -89,6 +96,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [recentFiles, setRecentFiles] = useState<RecentFile[]>(() => loadRecentFiles(loadRecentMax()))
   const [autoSave, setAutoSaveState] = useState<AutoSavePreferences>(() => loadAutoSavePreferences())
   const [viewers, setViewersState] = useState<ViewerPreferences>(() => loadViewerPreferences())
+  const [logHighlight, setLogHighlightState] = useState<LogHighlightPreferences>(() => loadLogHighlightPreferences())
   const [theme, setThemeState] = useState<ThemePreferences>(() => loadThemePreferences())
   const [systemDark, setSystemDark] = useState(() => readSystemPrefersDark())
   const [goToOpen, setGoToOpen] = useState(false)
@@ -163,6 +171,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setViewersState((prev) => saveViewerPreferences({ ...prev, pdfDarkInvert: enabled }))
   }, [])
 
+  const setLogHighlight = useCallback((prefs: LogHighlightPreferences) => {
+    setLogHighlightState(saveLogHighlightPreferences(prefs))
+  }, [])
+
   const registerGoTo = useCallback((target: GoToTarget | null) => {
     goToTargetRef.current = target
     setGoToTarget(target)
@@ -182,6 +194,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setAutoSaveIntervalSeconds,
     viewers,
     setPdfDarkInvert,
+    logHighlight,
+    setLogHighlight,
     theme,
     darkMode,
     setThemeMode,
@@ -216,6 +230,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setAutoSaveIntervalSeconds,
     viewers,
     setPdfDarkInvert,
+    logHighlight,
+    setLogHighlight,
     theme,
     darkMode,
     setThemeMode,

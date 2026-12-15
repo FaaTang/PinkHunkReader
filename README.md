@@ -22,7 +22,7 @@ Part of the **PinkHunk** series (alongside PinkHunkDB / PinkHunkGit).
 - **Session restore**: after quitting the last window, reopen its tabs/roots on next launch (not every window you closed earlier); window size and position are remembered
 - **Auto-save**: optional interval auto-save for editable tabs (Settings → General)
 - **Markdown**: side-by-side edit + live preview (GFM; inline HTML allowed, e.g. centered headings; unsafe tags stripped)
-- **Text / code**: Monaco editor with basic language highlighting; JSON format/minify via `Ctrl+Alt+L` / `Cmd+Option+L` (formats the selection when text is selected, otherwise the whole buffer)
+- **Text / code**: Monaco editor with basic language highlighting; optional overlay highlight for timestamps / log levels / SQL / custom keywords (Settings → Highlight, on by default); editable text covers common formats including certificates and key material (`.pem` / `.key` / `.crt` / `.pub`, SSH key files), `.diff` / `.tf`, and more; JSON format/minify via `Ctrl+Alt+L` / `Cmd+Option+L` (formats the selection when text is selected, otherwise the whole buffer)
 - **PDF**: page-by-page preview (PDF.js)
 - **Word**: read-only `.docx` preview (HTML via mammoth), with outline when headings are available; legacy `.doc` is not previewed — save as `.docx` and reopen
 - **Excel**: read-only `.xlsx` / `.xls` grid preview (column resize, double-click header to autofit, click cell to copy)
@@ -32,7 +32,7 @@ Part of the **PinkHunk** series (alongside PinkHunkDB / PinkHunkGit).
 - **Path sandbox**: all IO stays under the opened root
 - **Recent files & folders**: listed under Open Recent; count configurable in Settings → General (default 10)
 - **Proxy & updates**: global proxy in Settings → Proxy; update check from About / preferences; download progress supports Pause / Resume / Cancel (Cancel asks for confirmation)
-- **Appearance**: Settings → Appearance — theme mode System (default) / Light / Dark, plus a custom accent color (soft/hover tones derived automatically); Monaco follows the resolved theme
+- **Appearance / highlight**: Settings → Appearance — theme mode System (default) / Light / Dark, plus a custom accent color (soft/hover tones derived automatically); Monaco follows the resolved theme. Settings → Highlight — overlay presets, per-rule colors, and custom keywords
 
 ## CI / Releases
 

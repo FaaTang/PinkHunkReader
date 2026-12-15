@@ -319,6 +319,129 @@
   transition: width 0.2s ease;
 }
 
+.settings-row-label-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.log-hl-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.log-hl-preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ph-br-1);
+  background: var(--ph-bg-panel-2);
+  color: var(--ph-fg-2);
+  cursor: pointer;
+  text-align: left;
+}
+
+.log-hl-preset-card:hover:not(:disabled) {
+  background: var(--ph-bg-hover);
+}
+
+.log-hl-preset-card.active {
+  border-color: color-mix(in srgb, var(--ph-accent) 45%, transparent);
+  background: var(--ph-bg-selected);
+  color: var(--ph-fg-1);
+}
+
+.log-hl-preset-card:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+
+.log-hl-preset-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.log-hl-preset-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.log-hl-preset-name {
+  font-size: 12px;
+}
+
+.log-hl-colors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.log-hl-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ph-br-1);
+  background: var(--ph-bg-panel-2);
+}
+
+.log-hl-color-label {
+  font-size: 12px;
+  color: var(--ph-fg-2);
+}
+
+.log-hl-color-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-hl-kw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.log-hl-kw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.log-hl-kw-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.log-hl-preview-line {
+  margin: 0;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ph-br-1);
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
 @media (max-width: 560px) {
   .settings-layout {
     grid-template-columns: 1fr;

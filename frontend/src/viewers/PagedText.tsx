@@ -9,6 +9,7 @@ import {
   calcWindowLines,
   useWindowedFile,
 } from '../hooks/useWindowedFile'
+import { useLogHighlightDecorations } from '../hooks/useLogHighlightDecorations'
 import { useMonacoPaging } from '../hooks/useMonacoPaging'
 import { useT } from '../i18n'
 import { useRegisterGoTo } from '../settings/AppSettingsContext'
@@ -35,6 +36,9 @@ export function PagedText({ path, active = true, onDirty, registerSave }: Props)
   const applyingDiskRef = useRef(false)
   const [editorReady, setEditorReady] = useState(false)
   const [nearBottom, setNearBottom] = useState(false)
+  const [mountedEditor, setMountedEditor] = useState<any>(null)
+
+  useLogHighlightDecorations(mountedEditor, active && editorReady)
 
   paging.optsRef.current = {
     hasNext,
@@ -165,6 +169,7 @@ export function PagedText({ path, active = true, onDirty, registerSave }: Props)
           defaultValue=""
           onMount={(ed, monaco) => {
             paging.handleMount(ed, monaco)
+            setMountedEditor(ed)
             setEditorReady(true)
             ed.onDidChangeModelContent?.(() => {
               if (applyingDiskRef.current) return

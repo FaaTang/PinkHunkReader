@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getLangPref, setLangPref, useT, type LangPref, type TranslationKey } from '../i18n'
 import { useAppSettings, type SettingsSection } from '../settings/AppSettingsContext'
 import {
@@ -21,6 +21,11 @@ import {
   normalizeEditorPrefs,
   type EditorPrefs,
 } from '../settings/editorPreferences'
+import {
+  DEFAULT_LOG_HIGHLIGHT_PREFERENCES,
+  logHighlightConfigFromPrefs,
+  prefsWithRules,
+} from '../settings/logHighlightPreferences'
 import type { useAppUpdateManager } from '../hooks/useAppUpdateManager'
 import { GetEditorPrefs, GetGlobalProxyConfig, GetOpenPlacementPrefs, GetShellIntegrationPrefs, SaveEditorPrefs, SaveGlobalProxy, SaveOpenPlacementPrefs, SaveShellIntegrationPrefs } from '../../wailsjs/go/app/App'
 import {
@@ -33,8 +38,36 @@ import {
   type OpenPlacementTarget,
 } from '../settings/openPlacement'
 import { DEFAULT_ACCENT_HEX, type ThemeMode } from '../settings/themePreferences'
+import {
+  DEFAULT_CUSTOM_KEYWORD_COLOR,
+  DEFAULT_LOG_HIGHLIGHT_COLORS,
+  LOG_COLOR_PRESETS,
+  LOG_HIGHLIGHT_KEYS,
+  LOG_HIGHLIGHT_SAMPLE,
+  MAX_CUSTOM_KEYWORDS,
+  collectLogHighlightPredefineColors,
+  getLogHighlightPreset,
+  logHighlightPreviewSegments,
+  matchLogHighlightPreset,
+  mergeLogHighlightColors,
+  mergeLogHighlightRules,
+  normalizeCustomKeywords,
+  type LogHighlightKey,
+} from '../utils/logHighlight'
 import './GoToDialog.css'
 import './SettingsModal.css'
+
+const LOG_RULE_LABEL_KEYS: Record<LogHighlightKey, TranslationKey> = {
+  timestamp: 'settings.highlight.rule.timestamp',
+  threadId: 'settings.highlight.rule.threadId',
+  info: 'settings.highlight.rule.info',
+  debug: 'settings.highlight.rule.debug',
+  warn: 'settings.highlight.rule.warn',
+  error: 'settings.highlight.rule.error',
+  logger: 'settings.highlight.rule.logger',
+  sql: 'settings.highlight.rule.sql',
+  label: 'settings.highlight.rule.label',
+}
 
 const ORDER: ShortcutId[] = [
   'open',
@@ -106,6 +139,11 @@ const NAV: { id: SettingsSection; titleKey: TranslationKey; descriptionKey: Tran
     descriptionKey: 'settings.nav.appearance.description',
   },
   {
+    id: 'highlight',
+    titleKey: 'settings.nav.highlight.title',
+    descriptionKey: 'settings.nav.highlight.description',
+  },
+  {
     id: 'shortcuts',
     titleKey: 'settings.nav.shortcuts.title',
     descriptionKey: 'settings.nav.shortcuts.description',
@@ -172,8 +210,17 @@ export function SettingsModal({ update }: Props) {
     darkMode,
     viewers,
     setPdfDarkInvert,
+    logHighlight,
+    setLogHighlight,
   } = useAppSettings()
   const [capturing, setCapturing] = useState<ShortcutId | null>(null)
+  const logRules = useMemo(() => mergeLogHighlightRules(logHighlight.disabled), [logHighlight.disabled])
+  const logPresetId = useMemo(() => matchLogHighlightPreset(logHighlight.colors), [logHighlight.colors])
+  const logPreviewParts = useMemo(
+    () => logHighlightPreviewSegments(LOG_HIGHLIGHT_SAMPLE, logHighlightConfigFromPrefs(logHighlight)),
+    [logHighlight],
+  )
+  const logColorPredefine = useMemo(() => collectLogHighlightPredefineColors(), [])
   const [recentDraft, setRecentDraft] = useState(String(recentMax))
   const [autoSaveIntervalDraft, setAutoSaveIntervalDraft] = useState(String(autoSave.intervalSeconds))
   const [proxyDraft, setProxyDraft] = useState<ProxyDraft>(emptyProxyDraft)
@@ -461,6 +508,228 @@ export function SettingsModal({ update }: Props) {
                   <button type="button" className="toolbar-btn" onClick={resetShortcuts}>
                     {t('settings.shortcuts.reset')}
                   </button>
+                  <button type="button" className="toolbar-btn primary" onClick={closeSettings}>
+                    {t('common.done')}
+                  </button>
+                </div>
+              </>
+            ) : null}
+
+            {settingsSection === 'highlight' ? (
+              <>
+                <div className="settings-section-head">
+                  <div className="settings-section-title">{t('settings.highlight.title')}</div>
+                  <div className="settings-section-desc">
+                    {t('settings.highlight.description')}
+                  </div>
+                </div>
+                <div className="settings-list">
+                  <div className="settings-row settings-row-stack">
+                    <label className="settings-check">
+                      <input
+                        type="checkbox"
+                        checked={logHighlight.enabled}
+                        onChange={(e) => setLogHighlight({ ...logHighlight, enabled: e.target.checked })}
+                      />
+                      <span>
+                        {t('settings.highlight.enable')}
+                        <span className="settings-row-sub">{t('settings.highlight.enableHint')}</span>
+                      </span>
+                    </label>
+                  </div>
+                  {logHighlight.enabled ? (
+                    <>
+                      <div className="settings-row settings-row-stack">
+                        <div className="settings-row-label-row">
+                          <span className="settings-row-label">{t('settings.highlight.preset')}</span>
+                          <button
+                            type="button"
+                            className="toolbar-btn"
+                            onClick={() => setLogHighlight({ ...DEFAULT_LOG_HIGHLIGHT_PREFERENCES })}
+                          >
+                            {t('settings.highlight.reset')}
+                          </button>
+                        </div>
+                        <div className="log-hl-preset-grid">
+                          {LOG_COLOR_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              className={`log-hl-preset-card${logPresetId === preset.id ? ' active' : ''}`}
+                              onClick={() =>
+                                setLogHighlight({
+                                  ...logHighlight,
+                                  colors: mergeLogHighlightColors(getLogHighlightPreset(preset.id).colors),
+                                })
+                              }
+                            >
+                              <span className="log-hl-preset-dots" aria-hidden="true">
+                                <i style={{ background: preset.colors.error }} />
+                                <i style={{ background: preset.colors.warn }} />
+                                <i style={{ background: preset.colors.info }} />
+                                <i style={{ background: preset.colors.timestamp }} />
+                              </span>
+                              <span className="log-hl-preset-name">{t(preset.labelKey as TranslationKey)}</span>
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className={`log-hl-preset-card is-custom${logPresetId === 'custom' ? ' active' : ''}`}
+                            disabled
+                            title={t('settings.highlight.custom')}
+                          >
+                            <span className="log-hl-preset-dots" aria-hidden="true">
+                              {(['error', 'warn', 'info', 'timestamp'] as LogHighlightKey[]).map((key) => (
+                                <i key={key} style={{ background: logHighlight.colors[key] }} />
+                              ))}
+                            </span>
+                            <span className="log-hl-preset-name">{t('settings.highlight.custom')}</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="settings-row settings-row-stack">
+                        <span className="settings-row-label">{t('settings.highlight.colors')}</span>
+                        <div className="log-hl-colors-grid">
+                          {LOG_HIGHLIGHT_KEYS.map((key) => (
+                            <div key={key} className="log-hl-color-row">
+                              <span className="log-hl-color-label">{t(LOG_RULE_LABEL_KEYS[key])}</span>
+                              <div className="log-hl-color-actions">
+                                <input
+                                  type="checkbox"
+                                  checked={logRules[key]}
+                                  onChange={(e) =>
+                                    setLogHighlight(
+                                      prefsWithRules(logHighlight, { ...logRules, [key]: e.target.checked }),
+                                    )
+                                  }
+                                  aria-label={t(LOG_RULE_LABEL_KEYS[key])}
+                                />
+                                <input
+                                  type="color"
+                                  className="settings-accent-swatch"
+                                  value={logHighlight.colors[key] || DEFAULT_LOG_HIGHLIGHT_COLORS[key]}
+                                  disabled={!logRules[key]}
+                                  list="ph-log-hl-predefine"
+                                  onChange={(e) =>
+                                    setLogHighlight({
+                                      ...logHighlight,
+                                      colors: { ...logHighlight.colors, [key]: e.target.value },
+                                    })
+                                  }
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <datalist id="ph-log-hl-predefine">
+                          {logColorPredefine.map((c) => (
+                            <option key={c} value={c} />
+                          ))}
+                        </datalist>
+                      </div>
+                      <div className="settings-row settings-row-stack">
+                        <div className="settings-row-label-row">
+                          <span className="settings-row-label">
+                            {t('settings.highlight.keywords')}
+                            <span className="settings-row-sub">{t('settings.highlight.keywordsHint')}</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="toolbar-btn"
+                            disabled={logHighlight.keywords.length >= MAX_CUSTOM_KEYWORDS}
+                            onClick={() => {
+                              if (logHighlight.keywords.length >= MAX_CUSTOM_KEYWORDS) return
+                              setLogHighlight({
+                                ...logHighlight,
+                                keywords: [
+                                  ...logHighlight.keywords,
+                                  { keyword: '', color: DEFAULT_CUSTOM_KEYWORD_COLOR, enabled: true },
+                                ],
+                              })
+                            }}
+                          >
+                            {t('settings.highlight.addKeyword')}
+                          </button>
+                        </div>
+                        {!logHighlight.keywords.length ? (
+                          <p className="settings-hint" style={{ margin: 0 }}>{t('settings.highlight.keywordsEmpty')}</p>
+                        ) : (
+                          <div className="log-hl-kw-list">
+                            {logHighlight.keywords.map((item, idx) => (
+                              <div key={`kw-${idx}`} className="log-hl-kw-row">
+                                <input
+                                  type="checkbox"
+                                  checked={item.enabled}
+                                  onChange={(e) => {
+                                    const keywords = logHighlight.keywords.map((k, i) =>
+                                      i === idx ? { ...k, enabled: e.target.checked } : k,
+                                    )
+                                    setLogHighlight({ ...logHighlight, keywords })
+                                  }}
+                                />
+                                <input
+                                  className="settings-text log-hl-kw-input"
+                                  value={item.keyword}
+                                  maxLength={64}
+                                  placeholder={t('settings.highlight.keywordPlaceholder')}
+                                  onChange={(e) => {
+                                    const keywords = logHighlight.keywords.map((k, i) =>
+                                      i === idx ? { ...k, keyword: e.target.value } : k,
+                                    )
+                                    setLogHighlight({ ...logHighlight, keywords })
+                                  }}
+                                  onBlur={() =>
+                                    setLogHighlight({
+                                      ...logHighlight,
+                                      keywords: normalizeCustomKeywords(logHighlight.keywords),
+                                    })
+                                  }
+                                />
+                                <input
+                                  type="color"
+                                  className="settings-accent-swatch"
+                                  value={item.color}
+                                  disabled={!item.enabled}
+                                  onChange={(e) => {
+                                    const keywords = logHighlight.keywords.map((k, i) =>
+                                      i === idx ? { ...k, color: e.target.value } : k,
+                                    )
+                                    setLogHighlight({ ...logHighlight, keywords })
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="toolbar-btn"
+                                  onClick={() =>
+                                    setLogHighlight({
+                                      ...logHighlight,
+                                      keywords: logHighlight.keywords.filter((_, i) => i !== idx),
+                                    })
+                                  }
+                                >
+                                  {t('settings.highlight.removeKeyword')}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="settings-row settings-row-stack">
+                        <span className="settings-row-label">{t('settings.highlight.preview')}</span>
+                        <pre className="log-hl-preview-line">
+                          {logPreviewParts.map((part, idx) => (
+                            <span key={idx} style={part.color ? { color: part.color } : undefined}>
+                              {part.text}
+                            </span>
+                          ))}
+                        </pre>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="settings-hint">{t('settings.highlight.previewOff')}</p>
+                  )}
+                </div>
+                <div className="settings-actions">
                   <button type="button" className="toolbar-btn primary" onClick={closeSettings}>
                     {t('common.done')}
                   </button>
