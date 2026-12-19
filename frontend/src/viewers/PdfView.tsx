@@ -280,7 +280,9 @@ export function PdfView({ path, active = true }: Props) {
 
     if (gen !== syncGenRef.current) return
 
-    const dpr = Math.max(window.devicePixelRatio || 1, 2)
+    // Use the real device pixel ratio. Forcing >=2 quadruples canvas memory per page
+    // (a 720px-wide page at 2x is ~8MB of bitmap); retina screens still get 2x naturally.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
     for (const p of need) {
       if (gen !== syncGenRef.current) return
       if (paintedRef.current.has(p)) continue

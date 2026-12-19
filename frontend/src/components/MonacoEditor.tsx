@@ -5,6 +5,17 @@ import { ensureMonaco, isMonacoReady, whenMonacoReady } from '../monaco'
 import { useT } from '../i18n'
 import { useAppSettings } from '../settings/AppSettingsContext'
 
+/** True when another mounted Monaco editor still shows this model. */
+function isModelShownElsewhere(model: { isDisposed(): boolean }): boolean {
+  if (model.isDisposed()) return false
+  try {
+    const editors = (window as any).monaco?.editor?.getEditors?.() ?? []
+    return editors.some((ed: any) => ed?.getModel?.() === model)
+  } catch {
+    return false
+  }
+}
+
 /** Thin wrapper that waits for local monaco before mounting the editor. */
 export function MonacoEditor(props: EditorProps) {
   const t = useT()
@@ -64,6 +75,17 @@ export function MonacoEditor(props: EditorProps) {
       window.cancelAnimationFrame(syncRafRef.current)
       syncRafRef.current = 0
     }
+    // Drop the model when no editor still shows it, so closing the last tab for a file
+    // releases its buffer instead of keeping it in Monaco's global model registry.
+    const model = editorRef.current?.getModel?.()
+    editorRef.current = null
+    if (model && !isModelShownElsewhere(model)) {
+      try {
+        model.dispose()
+      } catch {
+        /* ignore */
+      }
+    }
   }, [])
 
   const handleMount = useCallback<OnMount>((ed, monaco) => {
@@ -74,10 +96,23 @@ export function MonacoEditor(props: EditorProps) {
     const dom = ed.getDomNode?.()
     if (dom && typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => {
+        // Replace Monaco's automaticLayout polling with observer-driven relayout.
+        ed.layout?.()
         scheduleSyncScrollBeyond()
       })
       observer.observe(dom)
       resizeObserverRef.current = observer
+    }
+    ed.updateOptions?.({ automaticLayout: false })
+    // Monaco keeps a separate model per mount by default; share one model per URI so
+    // reopening the same file never duplicates its buffer, and disposed models free memory.
+    const uri = props.path ? monaco.Uri.parse(props.path) : undefined
+    if (uri) {
+      const existing = monaco.editor.getModel(uri)
+      const model =
+        existing ??
+        monaco.editor.createModel(ed.getValue(), props.language as any, uri)
+      ed.setModel(model)
     }
     props.onMount?.(ed, monaco)
   }, [props.onMount, scheduleSyncScrollBeyond, syncScrollBeyond])

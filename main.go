@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"os"
+	"runtime/debug"
 
 	"github.com/FaaTang/PinkHunkReader/app"
 	"github.com/wailsapp/wails/v2"
@@ -16,6 +17,12 @@ import (
 var assets embed.FS
 
 func main() {
+	// Desktop reader: prefer a small resident heap over throughput. GOGC=30 collects
+	// at 30% growth instead of 100%, trading negligible CPU for a much lower steady-state
+	// footprint; a soft limit stops transient buffers (file reads, update downloads)
+	// from ballooning the heap before collection.
+	debug.SetGCPercent(30)
+
 	if app.TryHandoffExternalLaunch(os.Args[1:]) {
 		return
 	}

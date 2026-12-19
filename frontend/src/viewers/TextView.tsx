@@ -48,6 +48,9 @@ export function TextView({
   const lineCount = useMemo(() => Math.max(1, content.split(/\r?\n/).length), [content])
   const language = languageHint || langFromPath(path, name)
   const useFastEditor = autoFocus && editable && !monacoReady
+  // Hidden tabs unmount Monaco entirely (buffer lives in `content`), so N open tabs
+  // no longer hold N editors + N models. Only the active tab pays the editor cost.
+  const editorMounted = active || useFastEditor
   contentRef.current = content
   onChangeRef.current = onChange
 
@@ -187,7 +190,7 @@ export function TextView({
         <GoToButton />
       </div>
       <div className="editor-wrap" style={{ flex: 1 }}>
-        {useFastEditor ? (
+        {!editorMounted ? null : useFastEditor ? (
           <textarea
             ref={textareaRef}
             className="editor-fast-input"
@@ -199,6 +202,7 @@ export function TextView({
         ) : (
           <MonacoEditor
             height="100%"
+            path={path}
             language={language}
             theme="vs"
             value={content}
@@ -216,9 +220,30 @@ export function TextView({
             options={{
               readOnly: !editable,
               minimap: { enabled: false },
+              automaticLayout: false,
+              // Memory: skip per-line state a reader never uses.
+              glyphMargin: false,
+              lineNumbersMinChars: 3,
+              renderWhitespace: 'none',
+              scrollBeyondLastLine: false,
+              // Memory: no IntelliSense / semantic tokenization trees for a viewer.
+              quickSuggestions: false,
+              suggestOnTriggerCharacters: false,
+              wordBasedSuggestions: 'off',
+              parameterHints: { enabled: false },
+              hover: { enabled: false },
+              codeLens: false,
+              stickyScroll: { enabled: false },
+              'semanticHighlighting.enabled': false,
+              inlayHints: { enabled: 'off' },
+              bracketPairColorization: { enabled: false },
+              guides: { bracketPairs: false, indentation: false, highlightActiveIndentation: false },
+              occurrencesHighlight: 'off',
+              selectionHighlight: false,
+              renderLineHighlight: 'line',
+              smoothScrolling: true,
               fontSize: 13,
               wordWrap: 'on',
-              automaticLayout: true,
             }}
           />
         )}

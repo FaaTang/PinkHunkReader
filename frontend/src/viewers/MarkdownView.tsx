@@ -62,6 +62,8 @@ export function MarkdownView({ path, content, editable, active = true, onChange 
   }, [])
 
   const lineCount = useMemo(() => Math.max(1, content.split(/\r?\n/).length), [content])
+  // Hidden tabs unmount Monaco (content lives in props); only the active tab holds an editor.
+  const editorMounted = active
   // Relayout Monaco after showing the edit pane again (or revealing a hidden tab).
   useEffect(() => {
     if (!active || mode === 'preview') return
@@ -128,7 +130,8 @@ export function MarkdownView({ path, content, editable, active = true, onChange 
           <div className="viewer-pane viewer-pane-edit">
             <div className="pane-label">{t('viewers.mdView.paneEdit')}</div>
             <div className="editor-wrap">
-              <MonacoEditor
+              {editorMounted ? <MonacoEditor
+                path={path}
                 height="100%"
                 language="markdown"
                 theme="light"
@@ -142,11 +145,22 @@ export function MarkdownView({ path, content, editable, active = true, onChange 
                 options={{
                   readOnly: !editable,
                   minimap: { enabled: false },
+                  automaticLayout: false,
+                  glyphMargin: false,
+                  lineNumbersMinChars: 3,
+                  scrollBeyondLastLine: false,
+                  quickSuggestions: false,
+                  wordBasedSuggestions: 'off',
+                  hover: { enabled: false },
+                  codeLens: false,
+                  'semanticHighlighting.enabled': false,
+                  bracketPairColorization: { enabled: false },
+                  occurrencesHighlight: 'off',
+                  selectionHighlight: false,
                   fontSize: 13,
                   wordWrap: 'on',
-                      automaticLayout: true,
                 }}
-              />
+              /> : null}
             </div>
           </div>
           <div className="viewer-pane viewer-pane-preview">

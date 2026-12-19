@@ -25,7 +25,7 @@ export function ImageView({ path, name }: Props) {
         const bytes = await ReadBytes(path)
         const u8 = toUint8Array(bytes)
         const mime = mimeFromName(name)
-        const blob = new Blob([u8.slice()], { type: mime })
+        const blob = new Blob([u8.buffer as ArrayBuffer], { type: mime })
         objectUrl = URL.createObjectURL(blob)
         if (!cancelled) setUrl(objectUrl)
       } catch (e) {

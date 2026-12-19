@@ -65,9 +65,10 @@ func ReadBytes(g *Guard, path string) ([]byte, error) {
 	if info.IsDir() {
 		return nil, fmt.Errorf("cannot read a directory")
 	}
-	// 64MB guard for binary preview
-	if info.Size() > 64*1024*1024 {
-		return nil, fmt.Errorf("binary file too large (>%dMB) for preview", 64)
+	// 32MB guard for binary preview. Bytes cross the Wails bridge as base64 JSON,
+	// so a 32MB file already costs ~128MB peak (raw + base64 string + decoded copy).
+	if info.Size() > 32*1024*1024 {
+		return nil, fmt.Errorf("binary file too large (>%dMB) for preview", 32)
 	}
 	return os.ReadFile(abs)
 }

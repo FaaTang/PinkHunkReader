@@ -1,14 +1,35 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import type { OpenTab } from '../types'
 import { MarkdownView } from '../viewers/MarkdownView'
 import { TextView } from '../viewers/TextView'
 import { PagedMarkdown } from '../viewers/PagedMarkdown'
 import { PagedText } from '../viewers/PagedText'
-import { PdfView } from '../viewers/PdfView'
 import { ImageView } from '../viewers/ImageView'
-import { WordView } from '../viewers/WordView'
-import { ExcelView } from '../viewers/ExcelView'
 import { UnsupportedView } from '../viewers/UnsupportedView'
+import { ViewerLoading } from './ViewerLoading'
 import './ViewerHost.css'
+
+// Heavy parsers (pdf.js ~1MB, xlsx, mammoth) are split into their own chunks and only
+// downloaded + evaluated when a tab of that kind is actually opened.
+const PdfView = lazy(() => import('../viewers/PdfView').then((m) => ({ default: m.PdfView })))
+const WordView = lazy(() => import('../viewers/WordView').then((m) => ({ default: m.WordView })))
+const ExcelView = lazy(() => import('../viewers/ExcelView').then((m) => ({ default: m.ExcelView })))
+
+function Deferred({
+  fallback,
+  children,
+}: {
+  fallback: NonNullable<React.ReactNode>
+  children: React.ReactNode
+}) {
+  return <Suspense fallback={fallback}>{children}</Suspense>
+}
+
+const chunkFallback = (
+  <div className="monaco-boot-host" style={{ height: '100%', position: 'relative', minHeight: 120 }}>
+    <ViewerLoading visible />
+  </div>
+)
 
 interface Props {
   tab: OpenTab
@@ -66,10 +87,32 @@ export function ViewerHost({ tab, active, onChange, onDirty, registerSave }: Pro
             />
           )
         : null}
-      {tab.kind === 'pdf' ? <PdfView path={tab.path} active={active} /> : null}
-      {tab.kind === 'image' ? <ImageView path={tab.path} name={tab.name} /> : null}
-      {tab.kind === 'word' ? <WordView path={tab.path} name={tab.name} active={active} /> : null}
-      {tab.kind === 'excel' ? <ExcelView path={tab.path} name={tab.name} /> : null}
+      {tab.kind === 'pdf' ? (
+        active ? (
+          <Deferred fallback={chunkFallback}>
+            <PdfView path={tab.path} active={active} />
+          </Deferred>
+        ) : null
+      ) : null}
+      {tab.kind === 'image'
+        ? active
+          ? <ImageView path={tab.path} name={tab.name} />
+          : null
+        : null}
+      {tab.kind === 'word' ? (
+        active ? (
+          <Deferred fallback={chunkFallback}>
+            <WordView path={tab.path} name={tab.name} active={active} />
+          </Deferred>
+        ) : null
+      ) : null}
+      {tab.kind === 'excel' ? (
+        active ? (
+          <Deferred fallback={chunkFallback}>
+            <ExcelView path={tab.path} name={tab.name} />
+          </Deferred>
+        ) : null
+      ) : null}
       {tab.kind === 'unknown' ? <UnsupportedView name={tab.name} /> : null}
     </div>
   )

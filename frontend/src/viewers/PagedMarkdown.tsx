@@ -1,4 +1,4 @@
-﻿import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
 import { WriteText, ReadMarkdownOutline } from '../../wailsjs/go/app/App'
 import { MonacoEditor } from '../components/MonacoEditor'
 import { GoToButton } from '../components/GoToButton'
@@ -305,11 +305,20 @@ export function PagedMarkdown({ path, active = true, onDirty, registerSave }: Pr
                   })
                 }}
                 options={{
+                  automaticLayout: false,
+                  glyphMargin: false,
+                  lineNumbersMinChars: 3,
+                  scrollBeyondLastLine: false,
+                  wordBasedSuggestions: 'off',
+                  hover: { enabled: false },
+                  'semanticHighlighting.enabled': false,
+                  bracketPairColorization: { enabled: false },
+                  guides: { bracketPairs: false, indentation: false, highlightActiveIndentation: false },
+                  selectionHighlight: false,
                   readOnly: false,
                   minimap: { enabled: false },
                   fontSize: 13,
                   wordWrap: 'on',
-                      automaticLayout: true,
                   renderWhitespace: 'none',
                   quickSuggestions: false,
                   occurrencesHighlight: 'off' as any,
