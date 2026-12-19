@@ -93,14 +93,18 @@ export function MonacoEditor(props: EditorProps) {
     scrollBeyondRef.current = null
     void syncScrollBeyond()
     resizeObserverRef.current?.disconnect()
-    const dom = ed.getDomNode?.()
-    if (dom && typeof ResizeObserver !== 'undefined') {
+    // Observe Monaco's *parent* container, not Monaco's own node. The editor node is
+    // sized by Monaco itself and does not change when e.g. the explorer sidebar is
+    // collapsed; the wrapping container is what actually resizes, and that is what
+    // must trigger a relayout (same element Monaco's automaticLayout watches).
+    const host = ed.getDomNode?.()?.parentElement
+    if (host && typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => {
         // Replace Monaco's automaticLayout polling with observer-driven relayout.
         ed.layout?.()
         scheduleSyncScrollBeyond()
       })
-      observer.observe(dom)
+      observer.observe(host)
       resizeObserverRef.current = observer
     }
     ed.updateOptions?.({ automaticLayout: false })
