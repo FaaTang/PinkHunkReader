@@ -52,7 +52,9 @@ func TestSameReaderExecutable(t *testing.T) {
 		want       bool
 	}{
 		{`C:\Apps\PinkHunkReader.exe`, `C:\Apps\PinkHunkReader.exe`, true},
-		{`C:\Apps\PinkHunkReader.exe`, `C:\Temp\PinkHunkReader-1.0.11-Windows-Amd64.exe`, true},
+		{`C:\Apps\PinkHunkReader.exe`, `c:\apps\pinkhunkreader.exe`, true},
+		{`C:\Apps\PinkHunkReader.exe`, `C:\Temp\PinkHunkReader-1.0.11-Windows-Amd64.exe`, false},
+		{`C:\Apps\PinkHunkReader.exe`, `/Applications/PinkHunkReader.app/Contents/MacOS/PinkHunkReader`, false},
 		{`C:\Apps\PinkHunkReader.exe`, `C:\Windows\notepad.exe`, false},
 		{`C:\Apps\PinkHunkReader.exe`, ``, false},
 	}

@@ -49,9 +49,11 @@ A GitHub Release is published with changelog + `SHA256SUMS`. Manual `workflow_di
 Local cross builds:
 
 ```bash
-wails build -platform windows/amd64
-wails build -platform darwin/arm64
+./scripts/build.sh -platform windows/amd64
+./scripts/build.sh -platform darwin/arm64
 ```
+
+Use `./scripts/build.sh` instead of a bare `wails build`: the wrapper injects `app.AppVersion` / `app.AppBuildTime` from `git describe`, so the in-app update check sees the real version. Plain `wails build` leaves the version at `0.0.0`.
 
 
 Requirements: Go 1.23+, Node.js 18+, [Wails CLI](https://wails.io) v2.
@@ -63,12 +65,12 @@ cd ..
 wails dev
 ```
 
-`wailsdev` / non-production builds store sessions and prefs under a separate folder (`PinkHunkReader-dev`) so they do not overwrite the release app’s cache. They also do not rewrite the OS “Open with PinkHunkReader” verb.
+`wailsdev` / non-production builds store sessions and prefs under a separate folder (`PinkHunkReader-dev`) so they do not overwrite the release app’s cache. They also do not rewrite the OS “Open with PinkHunkReader” verb. In addition, window/session/shell state is namespaced by the executable’s full path (`instances/<key>` under the config folder), so a local build (e.g. `build/bin/PinkHunkReader.app`) and an installed copy (`/Applications/PinkHunkReader.app`) can run side by side without handing off to or replacing each other’s windows.
 
 Build:
 
 ```bash
-wails build
+./scripts/build.sh
 ```
 
 Run Go unit tests:

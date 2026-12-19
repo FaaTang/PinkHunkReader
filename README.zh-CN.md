@@ -47,9 +47,11 @@ PinkHunkReader 基于 **Wails (Go)** 与 **React**，用于本地文件夹浏览
 本地跨平台打包示例：
 
 ```bash
-wails build -platform windows/amd64
-wails build -platform darwin/arm64
+./scripts/build.sh -platform windows/amd64
+./scripts/build.sh -platform darwin/arm64
 ```
+
+本地打包请用 `./scripts/build.sh` 而不是直接 `wails build`：脚本会从 `git describe` 取版本号并通过 ldflags 注入 `app.AppVersion` / `app.AppBuildTime`，应用内检查更新才能正确比较版本；直接 `wails build` 的版本号会停留在 `0.0.0`。
 
 ## 本地开发
 
@@ -62,12 +64,12 @@ cd ..
 wails dev
 ```
 
-`wailsdev` / 非 production 构建会把会话与偏好写到独立目录（`PinkHunkReader-dev`），避免覆盖正式版缓存；也不会改写系统「用 PinkHunkReader 打开」菜单。
+`wailsdev` / 非 production 构建会把会话与偏好写到独立目录（`PinkHunkReader-dev`），避免覆盖正式版缓存；也不会改写系统「用 PinkHunkReader 打开」菜单。此外，窗口/会话/shell 转发状态按可执行文件的完整路径隔离（配置目录下的 `instances/<key>`），因此本地构建（如 `build/bin/PinkHunkReader.app`）与已安装版本（`/Applications/PinkHunkReader.app`）可以同时运行，不会互相接管窗口或转发请求。
 
 打包：
 
 ```bash
-wails build
+./scripts/build.sh
 ```
 
 Go 单测：

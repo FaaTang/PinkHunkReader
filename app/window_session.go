@@ -18,12 +18,29 @@ const (
 	openPrefsFileName     = "open_prefs.json"
 	sessionsDirName       = "sessions"
 	updateRestoreHintName = "update_restore.json"
+	instanceStatesDirName = "instances"
 )
 
-var windowStoreMu sync.Mutex
+var (
+	windowStoreMu        sync.Mutex
+	instanceStateMu      sync.Mutex
+	preparedInstanceDirs = map[string]struct{}{}
+)
+
+// legacyWindowStateEntries are the shared state files written by versions that
+// did not scope state per executable. They are copied (not moved) into a new
+// instance directory on first use so upgrades keep the previous session.
+var legacyWindowStateEntries = []string{
+	windowsManifestName,
+	sessionsDirName,
+	openPrefsFileName,
+	editorPrefsFileName,
+	shellPrefsFileName,
+	updateRestoreHintName,
+}
 
 type windowManifest struct {
-	Version int                `json:"version"`
+	Version int                   `json:"version"`
 	Windows []windowManifestEntry `json:"windows"`
 }
 
@@ -118,10 +135,103 @@ func saveWindowManifestLocked(configDir string, m windowManifest) error {
 	return writeJSONAtomic(windowsManifestPath(configDir), m)
 }
 
+// instanceStateDirFor returns the state directory for one executable path below
+// base. Side-by-side builds (dev build under build/bin, installed copy under
+// /Applications, portable exe in another folder) each get their own directory,
+// so their window manifests, handoff queues and locks never mix.
+func instanceStateDirFor(base, exePath string) string {
+	key := executableInstanceKey(exePath)
+	if key == "" {
+		return base
+	}
+	return filepath.Join(base, instanceStatesDirName, key)
+}
+
+// instanceStateDir resolves (and on first use prepares + migrates) the per-executable
+// state directory for the running binary. Falls back to the legacy shared base
+// directory when the executable path is unknown or the directory cannot be created.
+func instanceStateDir() string {
+	base := resolveAppConfigDir()
+	exe := currentExecutablePath()
+	if strings.TrimSpace(exe) == "" {
+		return base
+	}
+	return prepareInstanceStateDir(base, exe)
+}
+
+func prepareInstanceStateDir(base, exePath string) string {
+	dir := instanceStateDirFor(base, exePath)
+	if dir == base {
+		return base
+	}
+	instanceStateMu.Lock()
+	defer instanceStateMu.Unlock()
+	if _, ok := preparedInstanceDirs[dir]; ok {
+		return dir
+	}
+	marker := filepath.Join(dir, ".legacy_migrated")
+	if _, err := os.Stat(marker); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return base
+		}
+		migrateLegacyWindowState(base, dir)
+		_ = os.WriteFile(marker, []byte("1\n"), 0o600)
+	}
+	preparedInstanceDirs[dir] = struct{}{}
+	return dir
+}
+
+// migrateLegacyWindowState best-effort copies state from the old shared directory
+// into the instance directory. Missing entries are ignored; existing instance
+// files are never overwritten.
+func migrateLegacyWindowState(base, dir string) {
+	for _, name := range legacyWindowStateEntries {
+		_ = copyLegacyStatePath(filepath.Join(base, name), filepath.Join(dir, name))
+	}
+}
+
+func copyLegacyStatePath(src, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		if err := os.MkdirAll(dst, 0o700); err != nil {
+			return err
+		}
+		entries, err := os.ReadDir(src)
+		if err != nil {
+			return err
+		}
+		for _, ent := range entries {
+			_ = copyLegacyStatePath(filepath.Join(src, ent.Name()), filepath.Join(dst, ent.Name()))
+		}
+		return nil
+	}
+	if !info.Mode().IsRegular() {
+		return nil
+	}
+	if _, err := os.Stat(dst); err == nil {
+		return nil
+	}
+	raw, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return err
+	}
+	tmp := dst + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
 func withWindowStore(fn func(configDir string) error) error {
 	windowStoreMu.Lock()
 	defer windowStoreMu.Unlock()
-	return fn(resolveAppConfigDir())
+	return fn(instanceStateDir())
 }
 
 // RegisterWindow upserts this window id with the current process pid.

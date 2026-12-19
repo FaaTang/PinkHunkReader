@@ -26,7 +26,8 @@ func processAlive(pid int) bool {
 	if code != 259 {
 		return false
 	}
-	// PID reuse: another process may own this pid. Only count as live if it is our app image.
+	// PID reuse: another process may own this pid. Only count as live when it is
+	// the same executable file (full path), not merely another build with a similar name.
 	ourExe, err := os.Executable()
 	if err != nil || strings.TrimSpace(ourExe) == "" {
 		return true

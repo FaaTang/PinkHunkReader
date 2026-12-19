@@ -13,7 +13,7 @@ import (
 const shellBootLockName = "shell_boot.lock"
 
 func lockShellBoot() (func(), error) {
-	configDir := resolveAppConfigDir()
+	configDir := instanceStateDir()
 	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		return nil, err
 	}
