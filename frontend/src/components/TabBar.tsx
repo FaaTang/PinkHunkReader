@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useT } from '../i18n'
 import { isApplePlatform, revealInOsLabel } from '../utils/platform'
 import type { OpenTab } from '../types'
@@ -22,6 +23,118 @@ interface ContextMenuState {
   x: number
   y: number
   path: string
+}
+
+/** Rendered in a portal so it escapes the tabbar's isolated stacking context. */
+function TabContextMenu({
+  menu,
+  canCloseLeft,
+  canCloseRight,
+  canReveal,
+  onRevealInOs,
+  onClose,
+  onCloseLeft,
+  onCloseRight,
+  onCloseAll,
+  onCloseMenu,
+}: {
+  menu: ContextMenuState
+  canCloseLeft: boolean
+  canReveal: boolean
+  canCloseRight: boolean
+  onRevealInOs: (path: string) => void
+  onClose: (path: string) => void
+  onCloseLeft: (path: string) => void
+  onCloseRight: (path: string) => void
+  onCloseAll: () => void
+  onCloseMenu: () => void
+}) {
+  const t = useT()
+  const ref = useState<HTMLDivElement | null>(null)
+  const [el, setEl] = ref
+  // Clamp inside the viewport so the menu never runs off the right/bottom edge.
+  useLayoutEffect(() => {
+    if (!el) return
+    const { innerWidth, innerHeight } = window
+    const rect = el.getBoundingClientRect()
+    const x = Math.max(8, Math.min(menu.x, innerWidth - rect.width - 8))
+    const y = Math.max(8, Math.min(menu.y, innerHeight - rect.height - 8))
+    el.style.left = `${x}px`
+    el.style.top = `${y}px`
+  }, [el, menu.x, menu.y])
+
+  return createPortal(
+    <div
+      ref={setEl}
+      className="tab-context-menu"
+      style={{ left: menu.x, top: menu.y }}
+      onMouseDown={(e) => e.stopPropagation()}
+      role="menu"
+    >
+      <button
+        type="button"
+        className="tab-context-item"
+        role="menuitem"
+        disabled={!canReveal}
+        onClick={() => {
+          if (!canReveal) return
+          onCloseMenu()
+          onRevealInOs(menu.path)
+        }}
+      >
+        {revealInOsLabel()}
+      </button>
+      <button
+        type="button"
+        className="tab-context-item"
+        role="menuitem"
+        onClick={() => {
+          onCloseMenu()
+          onClose(menu.path)
+        }}
+      >
+        {t('common.close')}
+      </button>
+      <button
+        type="button"
+        className="tab-context-item"
+        role="menuitem"
+        disabled={!canCloseLeft}
+        onClick={() => {
+          if (!canCloseLeft) return
+          onCloseMenu()
+          onCloseLeft(menu.path)
+        }}
+      >
+        {t('tree.tab.closeLeft')}
+      </button>
+      <button
+        type="button"
+        className="tab-context-item"
+        role="menuitem"
+        disabled={!canCloseRight}
+        onClick={() => {
+          if (!canCloseRight) return
+          onCloseMenu()
+          onCloseRight(menu.path)
+        }}
+      >
+        {t('tree.tab.closeRight')}
+      </button>
+      <button
+        type="button"
+        className="tab-context-item"
+        role="menuitem"
+        onClick={() => {
+          onCloseMenu()
+          onCloseAll()
+        }}
+      >
+        {t('tree.tab.closeAll')}
+      </button>
+    </div>,
+    document.body
+  )
 }
 
 function LocateIcon() {
@@ -139,78 +252,18 @@ export function TabBar({
         )
       })}
       {menu ? (
-        <div
-          className="tab-context-menu"
-          style={{ left: menu.x, top: menu.y }}
-          onMouseDown={(e) => e.stopPropagation()}
-          role="menu"
-        >
-          <button
-            type="button"
-            className="tab-context-item"
-            role="menuitem"
-            disabled={!menuCanRevealInOs}
-            onClick={() => {
-              if (!menuCanRevealInOs) return
-              const path = menu.path
-              setMenu(null)
-              onRevealInOs(path)
-            }}
-          >
-            {revealInOsLabel()}
-          </button>
-          <button
-            type="button"
-            className="tab-context-item"
-            role="menuitem"
-            onClick={() => {
-              const path = menu.path
-              setMenu(null)
-              onClose(path)
-            }}
-          >
-            {t('common.close')}
-          </button>
-          <button
-            type="button"
-            className="tab-context-item"
-            role="menuitem"
-            disabled={!canCloseLeft}
-            onClick={() => {
-              if (!canCloseLeft) return
-              const path = menu.path
-              setMenu(null)
-              onCloseLeft(path)
-            }}
-          >
-            {t('tree.tab.closeLeft')}
-          </button>
-          <button
-            type="button"
-            className="tab-context-item"
-            role="menuitem"
-            disabled={!canCloseRight}
-            onClick={() => {
-              if (!canCloseRight) return
-              const path = menu.path
-              setMenu(null)
-              onCloseRight(path)
-            }}
-          >
-            {t('tree.tab.closeRight')}
-          </button>
-          <button
-            type="button"
-            className="tab-context-item"
-            role="menuitem"
-            onClick={() => {
-              setMenu(null)
-              onCloseAll()
-            }}
-          >
-            {t('tree.tab.closeAll')}
-          </button>
-        </div>
+        <TabContextMenu
+          menu={menu}
+          canCloseLeft={canCloseLeft}
+          canCloseRight={canCloseRight}
+          canReveal={menuCanRevealInOs}
+          onRevealInOs={onRevealInOs}
+          onClose={onClose}
+          onCloseLeft={onCloseLeft}
+          onCloseRight={onCloseRight}
+          onCloseAll={onCloseAll}
+          onCloseMenu={() => setMenu(null)}
+        />
       ) : null}
     </div>
   )
